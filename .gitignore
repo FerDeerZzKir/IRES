@@ -43,3 +43,4 @@ checkpoints/
 /submission_template*.csv
 /*_torun.csv
 /submission_*.csv
+reports/*.html
