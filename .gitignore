@@ -37,3 +37,9 @@ checkpoints/
 *.pkl
 *.joblib
 *.csv.gz
+
+# --- бенчмарк організатора, покладений у корінь ---
+# submission_template_torun.csv містить 430 послідовностей бенчмарку
+/submission_template*.csv
+/*_torun.csv
+/submission_*.csv
