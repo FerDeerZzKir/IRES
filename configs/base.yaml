@@ -1,0 +1,41 @@
+# Єдине місце для налаштувань. Скрипти приймають ті самі значення прапорцями,
+# але тримати їх тут зручніше: у звіті тоді є один файл, який усе описує.
+
+seed: 42
+
+data:
+  raw_dir: data/raw          # файли організатора, будь-яка вкладеність
+  features: data/processed/features_train.csv.gz
+  negatives: data/interim/negatives.csv
+  lm_embeddings: data/processed/lm_embeddings.csv.gz
+
+validation:
+  folds: 5
+  group_column: cluster      # випадковий спліт протікає, не міняти
+
+negatives:
+  mix:                       # пропорція стратегій — рішення команди, впливає на блок 1
+    matched: 0.6             # динуклеотидний shuffle + підбір за ΔG у кільці (найважчі)
+    dinuc: 0.3               # динуклеотидний shuffle (Altschul-Erikson)
+    mono: 0.1                # просте перемішування (найлегші)
+
+lm:
+  backbone: multimolecule/rnafm   # 100M, влазить у 6 ГБ VRAM для довчання
+  # multimolecule/rinalmo         # 650M — ТІЛЬКИ заморожені ембединги на 6 ГБ
+  max_len: 512
+  components: 32             # PCA над ембедингами
+  finetune:
+    epochs: 6
+    batch: 8                 # RTX 4050 (6 ГБ): 8 при max_len 512; при OOM → 4 і accum 4
+    accum: 2
+    lr: 2.0e-5               # backbone
+    head_lr: 1.0e-3          # голови
+    w_delta: 1.0             # вага втрат на різницях між клітинами (блок 4)
+    w_rank: 0.3              # вага рангового штрафу (блоки 1-2)
+
+screening:
+  window: 300
+  step: 150
+  n_candidates: 384
+  per_contig: 2              # не більше двох вікон з одного contig
+  cluster_threshold: 0.85    # косинусна схожість k-mer профілів

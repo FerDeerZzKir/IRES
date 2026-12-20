@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IRES Explorer — circRNA</title>
+<style>
+:root{
+  --bg:#0b1020; --panel:#121a31; --panel2:#17213d; --line:#243356;
+  --ink:#e8eefc; --mute:#8ea2c8; --accent:#5b9cff;
+  --gc:#4ade80; --au:#60a5fa; --gu:#fbbf24;
+  --mt:#f97316; --tc:#a78bfa; --hp:#2dd4bf;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Inter","Segoe UI",system-ui,sans-serif;font-size:14px;overflow:hidden}
+#app{display:grid;grid-template-columns:286px 1fr;height:100vh}
+
+/* ---------- sidebar ---------- */
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.brand h1{margin:0;font-size:16px;font-weight:800;letter-spacing:-.01em}
+.brand p{margin:3px 0 0;font-size:11.5px;color:var(--mute)}
+.search{padding:10px 12px;border-bottom:1px solid var(--line)}
+.search input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;color:var(--ink);font-size:13px;outline:none}
+.search input:focus{border-color:var(--accent)}
+#list{overflow-y:auto;flex:1;min-height:0}
+.item{padding:9px 13px;border-bottom:1px solid #1b2745;cursor:pointer}
+.item:hover{background:var(--panel2)}
+.item.on{background:#1d2b4f;box-shadow:inset 3px 0 0 var(--accent)}
+.item .g{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:600}
+.item .meta{font-size:10.5px;color:var(--mute);margin-top:2px}
+.mini{display:flex;gap:3px;margin-top:5px;height:5px}
+.mini i{flex:1;border-radius:2px;opacity:.85}
+
+/* ---------- main ---------- */
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+header{padding:11px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.score{display:flex;gap:7px;flex-wrap:wrap}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:11.5px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:700}
+.tabs{margin-left:auto;display:flex;gap:5px}
+.tab{background:transparent;border:1px solid var(--line);color:var(--mute);border-radius:7px;
+  padding:5px 13px;font-size:12.5px;cursor:pointer;font-family:inherit}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#06142e;font-weight:700}
+
+#stage{flex:1;position:relative;min-height:0;display:flex}
+.view{display:none;flex:1;min-width:0;min-height:0}
+.view.on{display:flex}
+#svgWrap,#glWrap{flex:1;position:relative;min-width:0}
+#gl{width:100%;height:100%;display:block;cursor:grab}
+#gl:active{cursor:grabbing}
+
+.side{width:300px;border-left:1px solid var(--line);background:var(--panel);
+  padding:14px;overflow-y:auto;flex-shrink:0}
+.side h3{margin:0 0 9px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
+.side h3:not(:first-child){margin-top:20px}
+
+.bars{display:flex;flex-direction:column;gap:9px}
+.bar{font-size:12px}
+.bar .t{display:flex;justify-content:space-between;margin-bottom:3px}
+.bar .track{height:9px;background:#0d1426;border-radius:5px;position:relative;overflow:hidden}
+.bar .zero{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#3a4e7d}
+.bar .fill{position:absolute;top:0;bottom:0;border-radius:5px}
+.legend{font-size:11px;color:var(--mute);margin-top:7px;line-height:1.5}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+td{padding:3px 0;border-bottom:1px solid #1b2745;color:var(--mute)}
+td:last-child{text-align:right;color:var(--ink);font-family:ui-monospace,monospace}
+
+.note{font-size:11.5px;color:var(--mute);line-height:1.5;background:var(--panel2);
+  border:1px solid var(--line);border-left:3px solid var(--gu);border-radius:7px;padding:9px 11px;margin-top:12px}
+#tip{position:fixed;pointer-events:none;background:#06142e;border:1px solid var(--accent);
+  border-radius:6px;padding:5px 9px;font-size:11.5px;display:none;z-index:50;font-family:ui-monospace,monospace}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:40px;color:var(--mute);font-size:14px;line-height:1.7}
+#empty code{background:var(--panel2);padding:2px 7px;border-radius:5px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <div class="brand">
+      <h1>IRES Explorer</h1>
+      <p>circRNA · передбачення активності у 3 типах клітин</p>
+    </div>
+    <div class="search"><input id="q" placeholder="пошук за guid…"></div>
+    <div id="list"></div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="score" id="score"></div>
+      <div class="tabs">
+        <button class="tab on" data-v="circ">Кільце</button>
+        <button class="tab" data-v="gl">3D укладка</button>
+      </div>
+    </header>
+
+    <div id="stage">
+      <div class="view on" id="v-circ">
+        <div id="svgWrap"><svg id="svg"></svg></div>
+        <div class="side" id="side1"></div>
+      </div>
+      <div class="view" id="v-gl">
+        <div id="glWrap"><canvas id="gl"></canvas></div>
+        <div class="side" id="side2"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="tip"></div>
+
+<script src="data.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const CELLS=[["mtubes","м'язові трубочки","--mt"],["tcell","CD8⁺ T-клітини","--tc"],["hepa","гепатоцити","--hp"]];
+const MOTIF_COLOR={ptbp1:"#f472b6",pcbp2:"#4ade80",hnrnpa1:"#fbbf24",la:"#60a5fa",gquad:"#c084fc"};
+const mcol=n=>MOTIF_COLOR[n.split("_")[0]]||"#94a3b8";
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+const D=window.DEMO_DATA;
+let cur=null, seqs=[];
+
+
+/* ---------------- score chips ---------------- */
+function renderScore(){
+  const el=document.getElementById("score");
+  const c=D.cv&&D.cv.cv_calibrated;
+  if(!c){el.innerHTML=`<span class="chip">послідовностей у демо: <b>${seqs.length}</b> із ${D.n_total}</span>`;return;}
+  el.innerHTML=[
+    ["блок 1 · AUPRC",c.block1_auprc,21],["блок 2 · Spearman",c.block2_rank,18],
+    ["блок 3 · RMSE",c.block3_magnitude,15],["блок 4 · типи клітин",c.block4_celltype,21],
+  ].map(([n,v,m])=>`<span class="chip">${n}: <b>${v.toFixed(1)}</b>/${m}</span>`).join("")
+   +`<span class="chip" style="border-color:var(--accent)">разом: <b>${c.total_automatic.toFixed(1)}</b>/75</span>`;
+}
+
+/* ---------------- sequence list ---------------- */
+function renderList(arr){
+  const L=document.getElementById("list");
+  L.innerHTML=arr.map(s=>{
+    const bars=CELLS.map(([k,,v])=>{
+      const y=s.pred[k], h=Math.min(Math.abs(y)/3,1);
+      return `<i style="background:${css(v)};opacity:${.25+.75*h}"></i>`;}).join("");
+    return `<div class="item" data-g="${s.guid}">
+      <div class="g">${s.guid.length>20?s.guid.slice(0,10)+"…":s.guid}</div>
+      <div class="meta">${s.len} нт · GC ${(s.gc*100).toFixed(0)}% · ΔG ${s.mfe??"—"}</div>
+      <div class="mini">${bars}</div></div>`;}).join("");
+  L.querySelectorAll(".item").forEach(d=>d.onclick=()=>select(seqs.find(x=>x.guid===d.dataset.g)));
+}
+document.getElementById("q").oninput=e=>{
+  const q=e.target.value.toLowerCase();
+  renderList(seqs.filter(s=>s.guid.toLowerCase().includes(q)));
+};
+
+function select(s){
+  if(!s)return; cur=s;
+  document.querySelectorAll(".item").forEach(d=>d.classList.toggle("on",d.dataset.g===s.guid));
+  drawCircle(s); renderSide(); build3D(s);
+}
+
+/* ---------------- circular arc diagram ---------------- */
+function drawCircle(s){
+  const wrap=document.getElementById("svgWrap"), svg=document.getElementById("svg");
+  const W=wrap.clientWidth||800, H=wrap.clientHeight||600, S=Math.min(W,H);
+  const cx=W/2, cy=H/2, R=S*0.36, n=s.len;
+  const ang=i=>(i/n)*2*Math.PI-Math.PI/2;
+  const pt=(i,r)=>[cx+Math.cos(ang(i))*r, cy+Math.sin(ang(i))*r];
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("width",W); svg.setAttribute("height",H);
+
+  let g=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#2b3b63" stroke-width="2.5"/>`;
+
+  // хорди спарювань: колір за типом пари
+  for(const [i,j] of s.pairs){
+    const a=s.seq[i], b=s.seq[j], k=[a,b].sort().join("");
+    const col=k==="CG"?css("--gc"):(k==="AU"?css("--au"):css("--gu"));
+    const [x1,y1]=pt(i,R), [x2,y2]=pt(j,R);
+    const span=Math.min(Math.abs(j-i), n-Math.abs(j-i))/n;      // коротка петля → крива ближче до краю
+    const pull=1-Math.min(span*2,1)*0.92;
+    const mx=cx+(((x1+x2)/2)-cx)*pull, my=cy+(((y1+y2)/2)-cy)*pull;
+    g+=`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"
+         fill="none" stroke="${col}" stroke-width="${n>500?0.55:(n>300?0.7:1.0)}" opacity="${n>500?0.3:0.42}"
+         class="ch" data-i="${i}" data-j="${j}"/>`;
+  }
+  // мотиви білків-помічників — дуги на обідку
+  for(const m of s.motifs){
+    const [x1,y1]=pt(m.start,R+9), [x2,y2]=pt(m.end,R+9);
+    const large=(m.end-m.start)/n>0.5?1:0;
+    g+=`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${R+9} ${R+9} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}"
+         fill="none" stroke="${mcol(m.name)}" stroke-width="5" stroke-linecap="round" opacity=".9"
+         class="mo" data-n="${m.name}" data-s="${m.start}"/>`;
+  }
+  // старт-кодони
+  for(const p of s.augs){
+    const [x1,y1]=pt(p,R+17),[x2,y2]=pt(p,R+24);
+    g+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#e8eefc" stroke-width="1.6" opacity=".75"/>`;
+  }
+  g+=`<circle cx="${cx}" cy="${cy}" r="${Math.min(R*0.42,150)}" fill="#0b1020" opacity=".82"/>`;
+  g+=`<text x="${cx}" y="${cy-6}" text-anchor="middle" fill="#e8eefc" font-size="15" font-weight="700" font-family="ui-monospace,monospace">${s.guid.length>18?s.guid.slice(0,8)+"…"+s.guid.slice(-4):s.guid}</text>
+      <text x="${cx}" y="${cy+14}" text-anchor="middle" fill="#8ea2c8" font-size="12">${s.len} нт · ΔG ${s.mfe??"—"} ккал/моль</text>
+      <text x="${cx}" y="${cy+32}" text-anchor="middle" fill="#8ea2c8" font-size="11.5">${s.pairs.length} пар основ · ${s.motifs.length} сайтів ITAF</text>`;
+  svg.innerHTML=g;
+
+  const tip=document.getElementById("tip");
+  svg.querySelectorAll(".ch").forEach(p=>{
+    p.onmousemove=e=>{tip.style.display="block";tip.style.left=(e.clientX+12)+"px";tip.style.top=(e.clientY+12)+"px";
+      tip.textContent=`пара ${+p.dataset.i+1}–${+p.dataset.j+1}  ${s.seq[p.dataset.i]}·${s.seq[p.dataset.j]}`;};
+    p.onmouseleave=()=>tip.style.display="none";});
+  svg.querySelectorAll(".mo").forEach(p=>{
+    p.onmousemove=e=>{tip.style.display="block";tip.style.left=(e.clientX+12)+"px";tip.style.top=(e.clientY+12)+"px";
+      tip.textContent=`${p.dataset.n} @ ${+p.dataset.s+1}`;};
+    p.onmouseleave=()=>tip.style.display="none";});
+}
+
+/* ---------------- side panels ---------------- */
+function renderSide(){
+  const s=cur;
+  const bars=CELLS.map(([k,label,v])=>{
+    const y=s.pred[k], w=Math.min(Math.abs(y)/3,1)*50, pos=y>=0;
+    const t=s.true&&s.true[k]!=null?` <span style="color:var(--mute)">(факт ${s.true[k].toFixed(2)})</span>`:"";
+    return `<div class="bar"><div class="t"><span>${label}</span>
+      <span><b>${(2**y).toFixed(2)}×</b>${t}</span></div>
+      <div class="track"><div class="zero"></div>
+        <div class="fill" style="background:${css(v)};${pos?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></div>
+      </div></div>`;}).join("");
+
+  const counts={};
+  s.motifs.forEach(m=>{const f=m.name.split("_")[0];counts[f]=(counts[f]||0)+1;});
+  const mot=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([f,c])=>
+    `<tr><td><span class="sw" style="background:${MOTIF_COLOR[f]||"#94a3b8"}"></span>${f}</td><td>${c}</td></tr>`).join("")
+    ||`<tr><td colspan="2">мотивів не знайдено</td></tr>`;
+
+  const imp=(D.importance||[]).slice(0,12).map(r=>
+    `<tr><td>${r.feature}</td><td>${Math.round(r.m)}</td></tr>`).join("");
+
+  const html=`
+    <h3>Передбачена активність</h3>
+    <div class="bars">${bars}</div>
+    <div class="legend">Відносно PV IRES. Позначка посередині — рівень референсу (1.0×).
+      <b style="color:var(--gu)">Увага:</b> ці послідовності входили в навчальний набір,
+      тож збіг «прогноз / факт» тут оптимістичний. Чесна оцінка — бали крос-валідації вгорі.</div>
+
+    <h3>Сайти білків-помічників</h3>
+    <table>${mot}</table>
+    <div class="legend">Знайдені мотиви під ITAF. Чому вони важливі саме в цьому типі клітин — пояснює RNA-seq відповідних клітин у звіті.</div>
+
+    <h3>Що важить у моделі</h3>
+    <table>${imp}</table>
+
+    <h3>Типи пар</h3>
+    <div class="legend">
+      <span class="sw" style="background:${css("--gc")}"></span>G·C &nbsp;
+      <span class="sw" style="background:${css("--au")}"></span>A·U &nbsp;
+      <span class="sw" style="background:${css("--gu")}"></span>G·U
+    </div>`;
+  document.getElementById("side1").innerHTML=html;
+  document.getElementById("side2").innerHTML=html+
+    `<div class="note"><b>Це схема, а не передбачення третинної структури.</b>
+     Розкладка побудована релаксацією графа спарювань, які порахував ViennaRNA для замкненого кільця.
+     Вона показує топологію укладки — які ділянки зближені — і не є моделлю просторової структури.</div>`;
+}
+
+/* ---------------- 3D layout ---------------- */
+let renderer,scene,camera,group,raf=null,rot={x:-.3,y:.5},drag=null;
+function build3D(s){
+  const cv=document.getElementById("gl"), wrap=document.getElementById("glWrap");
+  if(typeof THREE==="undefined"){
+    wrap.innerHTML=`<div id="empty">Бібліотеку three.js не вдалося завантажити.<br>
+      3D-вкладка потребує інтернету; кільцева діаграма працює без нього.</div>`;
+    return;
+  }
+  const W=wrap.clientWidth||800,H=wrap.clientHeight||600;
+  if(!renderer){
+    renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+    scene=new THREE.Scene(); camera=new THREE.PerspectiveCamera(45,W/H,.1,4000); camera.position.z=330;
+    cv.onmousedown=e=>drag={x:e.clientX,y:e.clientY};
+    window.onmouseup=()=>drag=null;
+    window.onmousemove=e=>{if(!drag)return;rot.y+=(e.clientX-drag.x)*.006;rot.x+=(e.clientY-drag.y)*.006;drag={x:e.clientX,y:e.clientY};};
+    cv.onwheel=e=>{e.preventDefault();camera.position.z=Math.max(90,Math.min(900,camera.position.z*(1+Math.sign(e.deltaY)*.1)));};
+  }
+  renderer.setSize(W,H,false); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  camera.aspect=W/H; camera.updateProjectionMatrix();
+  if(group)scene.remove(group);
+  group=new THREE.Group(); scene.add(group);
+
+  // релаксація: кільце-основа + пружини спарювань + відштовхування
+  const n=s.len, P=[], R0=n*0.95/(2*Math.PI);
+  for(let i=0;i<n;i++){const a=i/n*2*Math.PI;
+    P.push(new THREE.Vector3(Math.cos(a)*R0,Math.sin(a)*R0,(Math.random()-.5)*4));}
+  const pairs=s.pairs;
+  for(let it=0;it<260;it++){
+    for(let i=0;i<n;i++){const j=(i+1)%n;const d=P[j].clone().sub(P[i]);const L=d.length()||1e-6;
+      const f=d.multiplyScalar((L-1.0)/L*.5);P[i].add(f);P[j].sub(f);}
+    for(const [i,j] of pairs){const d=P[j].clone().sub(P[i]);const L=d.length()||1e-6;
+      const f=d.multiplyScalar((L-1.1)/L*.35);P[i].add(f);P[j].sub(f);}
+    for(let k=0;k<n*2;k++){const i=(Math.random()*n)|0,j=(Math.random()*n)|0;
+      if(Math.abs(i-j)<4)continue;const d=P[j].clone().sub(P[i]);const L=d.length()||1e-6;
+      if(L<6){const f=d.multiplyScalar((L-6)/L*.22);P[i].add(f);P[j].sub(f);}}
+  }
+  const paired=new Set(); pairs.forEach(([i,j])=>{paired.add(i);paired.add(j);});
+  // основа
+  const bb=[],bc=[],c1=new THREE.Color(0x3a4e7d),c2=new THREE.Color(0x5b9cff);
+  for(let i=0;i<n;i++){const j=(i+1)%n;bb.push(P[i].x,P[i].y,P[i].z,P[j].x,P[j].y,P[j].z);
+    const c=paired.has(i)?c2:c1;bc.push(c.r,c.g,c.b,c.r,c.g,c.b);}
+  const gb=new THREE.BufferGeometry();
+  gb.setAttribute("position",new THREE.Float32BufferAttribute(bb,3));
+  gb.setAttribute("color",new THREE.Float32BufferAttribute(bc,3));
+  group.add(new THREE.LineSegments(gb,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.95})));
+  // спарювання
+  const pb=[],pc=[];
+  for(const [i,j] of pairs){const k=[s.seq[i],s.seq[j]].sort().join("");
+    const col=new THREE.Color(k==="CG"?0x4ade80:(k==="AU"?0x60a5fa:0xfbbf24));
+    pb.push(P[i].x,P[i].y,P[i].z,P[j].x,P[j].y,P[j].z);pc.push(col.r,col.g,col.b,col.r,col.g,col.b);}
+  const gp=new THREE.BufferGeometry();
+  gp.setAttribute("position",new THREE.Float32BufferAttribute(pb,3));
+  gp.setAttribute("color",new THREE.Float32BufferAttribute(pc,3));
+  group.add(new THREE.LineSegments(gp,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.6})));
+
+  const box=new THREE.Box3().setFromPoints(P),ctr=box.getCenter(new THREE.Vector3());
+  group.position.sub(ctr);
+  camera.position.z=Math.max(box.getSize(new THREE.Vector3()).length()*1.25,120);
+  if(!raf)(function loop(){raf=requestAnimationFrame(loop);
+    if(group){group.rotation.x=rot.x;group.rotation.y=rot.y;if(!drag)rot.y+=.0015;}
+    renderer.render(scene,camera);})();
+}
+
+/* ---------------- tabs & resize ---------------- */
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("on"));
+  document.getElementById("v-"+b.dataset.v).classList.add("on");
+  if(cur){b.dataset.v==="circ"?drawCircle(cur):build3D(cur);}
+});
+window.addEventListener("resize",()=>{if(cur){drawCircle(cur);build3D(cur);}});
+/* ---------------- старт (в кінці: let-змінні вище мають бути оголошені) ---------------- */
+if(!D||!D.sequences||!D.sequences.length){
+  document.getElementById("stage").innerHTML=
+    `<div id="empty">Немає <code>demo/data.js</code>.<br><br>
+     Спочатку прожени пайплайн, потім:<br><code>python scripts/04_export_demo.py</code><br><br>
+     і онови цю сторінку.</div>`;
+}else{
+  seqs=D.sequences;
+  renderScore(); renderList(seqs); select(seqs[0]);
+}
+</script>
+</body>
+</html>
