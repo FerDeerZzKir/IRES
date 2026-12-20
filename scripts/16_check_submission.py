@@ -115,7 +115,8 @@ def main():
     r = subprocess.run([sys.executable, "-u",
                         os.path.join(os.path.dirname(__file__), "03_predict.py"),
                         "--input", fake, "--output", out],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")   # 03_predict пише utf-8
     dt = time.time() - t0
     tail = (r.stdout or "").strip().splitlines()[-6:]
     for line in tail:
