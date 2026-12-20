@@ -1,0 +1,39 @@
+# --- ДАНІ ОРГАНІЗАТОРА: не публікувати ---
+# README організатора: MPRA-дані, завдання, шаблон і листівка належать
+# Yuria-Pharm, надані для навчальних цілей, перед поширенням треба їхній дозвіл.
+data/raw/
+data/processed/
+data/interim/
+data/external/
+
+# --- великі ваги: GitHub ріже понад 100 МБ ---
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+models/
+!models/.gitkeep
+
+# --- похідні результати ---
+reports/*.json
+reports/*.csv
+demo/data.js
+demo/standalone.html
+submission/*.csv
+
+# --- службове ---
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+
+# --- похідне від даних організатора поза data/ ---
+# копії демо в корені містять дані з data/raw (generated_from: ...train.tsv)
+/data.js
+/standalone.html
+/index.html
+# знімки моделей: ознаки й OOF по guid з MPRA-даних, .pkl
+checkpoints/
+*.pkl
+*.joblib
+*.csv.gz

@@ -1,0 +1,6 @@
+# Окремо, бо важке і потрібне лише для кроків 5-6 (мовна модель).
+# СПОЧАТКУ поставте torch під вашу CUDA:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+transformers==4.57.1
+multimolecule==0.0.5
+accelerate==1.10.1
