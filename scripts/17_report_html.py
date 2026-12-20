@@ -130,7 +130,8 @@ def main():
         "ranking": ranking, "scatter": scatter, "train": train,
         "len_med": float(df["len"].median()), "gc_med": float(df["gc"].median()),
         "edges": [float(x) for x in edges],
-        "table": [{"guid": r.guid, **{c: round(float(getattr(r, f"rel_{c}")), 4) for c in CELLS}}
+        "table": [{"guid": r.guid, "len": int(r.len), "gc": round(float(r.gc), 3),
+                   **{c: round(float(getattr(r, f"rel_{c}")), 4) for c in CELLS}}
                   for r in df.itertuples()],
     }
 
@@ -191,7 +192,11 @@ th:first-child,td:first-child{text-align:left}
 td{padding:6px 9px;border-bottom:1px solid #1b2745;font-variant-numeric:tabular-nums;
   text-align:right}
 td:first-child{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--mute)}
-.tw{max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:11px;
+#q{width:260px;background:var(--bg);border:1px solid var(--line);border-radius:8px;
+  padding:7px 10px;color:var(--ink);font-size:12.5px;outline:none;margin-bottom:10px;
+  font-family:inherit}
+#q:focus{border-color:var(--accent)}
+.tw{max-height:560px;overflow-y:auto;border:1px solid var(--line);border-radius:11px;
   background:var(--panel)}
 details summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin-bottom:10px}
 .warn{background:var(--panel2);border-left:3px solid var(--mt);border-radius:0 8px 8px 0;
@@ -245,9 +250,10 @@ details summary{cursor:pointer;color:var(--mute);font-size:12.5px;margin-bottom:
 
   <section>
     <h2>Усі значення</h2>
-    <details><summary>розгорнути таблицю (дані, з яких побудовані діаграми)</summary>
-      <div class="tw"><table id="tbl"></table></div>
-    </details>
+    <p class="sub">Усі <b id="tn"></b> рядків сабміту. Значення — відношення до контролю,
+      рівно ті, що лежать у CSV. Пошук звужує таблицю по guid.</p>
+    <input id="q" placeholder="пошук за guid…" autocomplete="off">
+    <div class="tw"><table id="tbl"></table></div>
   </section>
 
   <section id="limits"></section>
@@ -427,12 +433,21 @@ leg1.innerHTML=legHtml(); leg2.innerHTML=legHtml(); leg3.innerHTML=legHtml();
 
 /* ---------- таблиця ---------- */
 {
-  const rows=D.table.map(r=>`<tr><td>${esc(r.guid)}</td>`
-    +D.cells.map(c=>`<td>${fmt(r[c],3)}</td>`).join("")+`</tr>`).join("");
-  document.getElementById("tbl").innerHTML =
-    `<thead><tr><th>guid</th>`
-    + D.cells.map(c=>`<th>${D.per_cell[c].name}</th>`).join("")
-    + `</tr></thead><tbody>${rows}</tbody>`;
+  const head=`<thead><tr><th>guid</th><th>довжина</th><th>GC</th>`
+    + D.cells.map(c=>`<th><i class="dot" style="background:${D.per_cell[c].color};
+        display:inline-block;margin-right:5px;vertical-align:middle"></i>${D.per_cell[c].name}</th>`).join("")
+    + `</tr></thead>`;
+  const row=r=>`<tr><td>${esc(r.guid)}</td><td>${r.len}</td><td>${r.gc.toFixed(3)}</td>`
+    + D.cells.map(c=>`<td>${fmt(r[c],3)}</td>`).join("")+`</tr>`;
+  const tbl=document.getElementById("tbl");
+  const draw=f=>{
+    const rows=(f?D.table.filter(r=>r.guid.toLowerCase().includes(f)):D.table);
+    tbl.innerHTML=head+`<tbody>${rows.map(row).join("")}</tbody>`;
+    document.getElementById("tn").textContent=
+      rows.length===D.table.length?D.table.length:`${rows.length} з ${D.table.length}`;
+  };
+  draw("");
+  document.getElementById("q").addEventListener("input",e=>draw(e.target.value.trim().toLowerCase()));
 }
 
 /* ---------- кореляції: прогноз проти виміряного ---------- */
